@@ -1,0 +1,18 @@
+services:
+  traefik:
+    command:
+      - --api=false
+      - --entryPoints.web.address=:80
+      - --entryPoints.web.http.redirections.entryPoint.to=websecure
+      - --entryPoints.web.http.redirections.entryPoint.scheme=https
+      - --entryPoints.web.http.redirections.entryPoint.permanent=true
+      - --entryPoints.websecure.address=:443
+      - --certificatesresolvers.le.acme.email=${TRAEFIK_ACME_EMAIL}
+      - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
+      - --certificatesresolvers.le.acme.httpchallenge.entrypoint=web
+      - --providers.file=true
+      - --providers.file.filename=/etc/traefik/dynamic.oci.tls.yml
+      - --providers.file.watch=true
+    volumes:
+      - ./traefik/dynamic.oci.tls.yml:/etc/traefik/dynamic.oci.tls.yml:ro
+      - ./letsencrypt:/letsencrypt

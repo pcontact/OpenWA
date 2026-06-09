@@ -1,0 +1,57 @@
+http:
+  middlewares:
+    security-headers:
+      headers:
+        forceSTSHeader: true
+        stsSeconds: 31536000
+        stsIncludeSubdomains: true
+        stsPreload: true
+        contentTypeNosniff: true
+        frameDeny: true
+        browserXssFilter: true
+        referrerPolicy: strict-origin-when-cross-origin
+
+  routers:
+    api:
+      rule: 'Host(`${DOMAIN}`) && PathPrefix(`/api`)'
+      entryPoints:
+        - websecure
+      service: api
+      priority: 100
+      middlewares:
+        - security-headers
+      tls:
+        certResolver: le
+
+    websocket:
+      rule: 'Host(`${DOMAIN}`) && PathPrefix(`/socket.io`)'
+      entryPoints:
+        - websecure
+      service: api
+      priority: 100
+      middlewares:
+        - security-headers
+      tls:
+        certResolver: le
+
+    dashboard:
+      rule: 'Host(`${DOMAIN}`) && PathPrefix(`/`)'
+      entryPoints:
+        - websecure
+      service: dashboard
+      priority: 1
+      middlewares:
+        - security-headers
+      tls:
+        certResolver: le
+
+  services:
+    api:
+      loadBalancer:
+        servers:
+          - url: 'http://openwa-api:2785'
+
+    dashboard:
+      loadBalancer:
+        servers:
+          - url: 'http://openwa-dashboard:80'

@@ -142,6 +142,9 @@ docker compose --profile postgres up -d
 
 # Full stack (PostgreSQL, Redis, Dashboard, Traefik)
 docker compose --profile full up -d
+
+# OCI VM with HTTPS and Let's Encrypt
+docker compose -f docker-compose.yml -f docker-compose.oci.tls.yml --profile full up -d
 ```
 
 | Profile          | Services              |
@@ -157,6 +160,7 @@ docker compose --profile full up -d
 >
 > - Development (`docker-compose.dev.yml`): SQLite, local storage, both API & Dashboard included
 > - Production (`docker-compose.yml`): Configurable database, profiles for optional services
+> - OCI HTTPS (`docker-compose.oci.tls.yml`): Traefik terminates TLS with Let’s Encrypt on a public VM
 
 ## 🔌 Ports
 

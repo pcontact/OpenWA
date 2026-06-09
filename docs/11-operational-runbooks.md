@@ -678,16 +678,12 @@ curl -H "X-API-Key: $API_KEY" \
 **Steps:**
 
 ```bash
-# Using certbot
-sudo certbot renew
+# If Traefik terminates TLS, renewal is automatic via ACME.
+# Verify Traefik can still reach Let's Encrypt on port 80.
+docker compose logs traefik | grep -i "acme\|certificate"
 
-# Verify renewal
-sudo certbot certificates
-
-# Restart nginx/proxy
-sudo systemctl restart nginx
-# or
-docker compose restart nginx
+# If you need to force a re-read after fixing DNS or email settings:
+docker compose restart traefik
 
 # Verify HTTPS
 curl -v https://api.your-domain.com/health

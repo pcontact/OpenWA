@@ -201,6 +201,99 @@ volumes:
 > [!NOTE]
 > If running more than 1 replica, use shared storage for `SESSION_DATA_PATH` (NFS/S3/CSI) and enable sticky sessions. Local volumes are not suitable for multi-replica setups.
 
+## 10.2.1 Oracle Cloud / OCI Deployment
+
+OpenWA runs well on a single OCI Compute VM with Docker Compose. This is the simplest path for a self-hosted deployment because the app already ships as a containerized stack and keeps its state in Docker volumes.
+
+### Recommended OCI Shape
+
+- 2 OCPU / 8 GB RAM for a comfortable single-node setup
+- Ubuntu 22.04 or 24.04
+- At least 50 GB block storage
+- Ingress rules for `22` and `80`
+
+### Deployment Steps
+
+```bash
+# 1. Install Docker and Compose on the OCI VM
+sudo apt-get update
+sudo apt-get install -y ca-certificates curl gnupg
+sudo install -m 0755 -d /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+echo \
+  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu \
+  $(. /etc/os-release && echo $VERSION_CODENAME) stable" | \
+  sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+sudo apt-get update
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+
+# 2. Clone the repo and configure env
+git clone https://github.com/rmyndharis/OpenWA.git
+cd OpenWA
+cp .env.example .env
+
+# 3. Edit .env with your real values
+# Recommended:
+# - NODE_ENV=production
+# - DOMAIN=your-domain.com
+# - BASE_URL=http://your-domain.com
+# - DASHBOARD_URL=http://your-domain.com
+# - API_MASTER_KEY=use-a-long-random-secret
+# - DATABASE_TYPE=sqlite for a single VM, or postgres if you add managed PostgreSQL
+
+# 4. Start the OCI override stack
+docker compose -f docker-compose.yml -f docker-compose.oci.yml --profile full up -d
+```
+
+### What the OCI override changes
+
+- Binds the public reverse proxy on port `80`
+- Keeps the API container private on the Docker network
+- Enables the optional services under the `full` profile
+- Preserves the existing local volumes for app data, sessions, and media
+
+### Access
+
+- Dashboard: `http://YOUR_VM_PUBLIC_IP/`
+- API: `http://YOUR_VM_PUBLIC_IP/api`
+- Swagger: `http://YOUR_VM_PUBLIC_IP/api/docs`
+
+### Production Tips
+
+- Use an OCI Network Security Group or security list to allow only `22`, `80`, and `443`
+- Put a real domain in front of the VM if possible
+- If you need HTTPS, terminate TLS at an OCI Load Balancer, Cloudflare, or a separate Nginx proxy
+- Back up the Docker volumes regularly, especially `openwa-data` and `postgres-data`
+
+### HTTPS Variant With Let's Encrypt
+
+If you want the VM to terminate TLS itself, use the Traefik HTTPS override. This keeps the public surface limited to `80` and `443` and follows the repo's security guidance to prefer HTTPS, security headers, and least-privilege exposure.
+
+```bash
+# 1. Prepare ACME storage on the VM
+mkdir -p letsencrypt
+touch letsencrypt/acme.json
+chmod 600 letsencrypt/acme.json
+
+# 2. Set the required environment values
+export DOMAIN=api.your-domain.com
+export TRAEFIK_ACME_EMAIL=admin@your-domain.com
+export TRAEFIK_HTTP_BIND_IP=0.0.0.0
+export TRAEFIK_HTTPS_BIND_IP=0.0.0.0
+export TRAEFIK_DASHBOARD_BIND_IP=127.0.0.1
+export DASHBOARD_PORT=80
+
+# 3. Start the TLS stack
+docker compose -f docker-compose.yml -f docker-compose.oci.tls.yml --profile full up -d
+```
+
+Security notes for the TLS variant:
+
+- Traefik redirects HTTP to HTTPS.
+- Let's Encrypt uses the HTTP-01 challenge on port `80`, so OCI must allow inbound `80` and `443`.
+- Traefik's own dashboard is disabled in this variant to avoid exposing internal routing details.
+- The application still uses its own security headers, including HSTS, through the Traefik middleware defined in [`traefik/dynamic.oci.tls.yml`](/home/hyphen/projects/OpenWA/traefik/dynamic.oci.tls.yml#L1).
+
 ## 10.3 CI/CD Pipeline
 
 ### GitHub Actions Workflow
